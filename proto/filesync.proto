@@ -1,0 +1,372 @@
+syntax = "proto3";
+
+package filesync;
+
+option go_package = "github.com/filesync/proto";
+
+import "google/protobuf/timestamp.proto";
+
+// FileSyncService handles file synchronization operations
+service FileSyncService {
+  // Upload a file to the system
+  rpc UploadFile(UploadFileRequest) returns (UploadFileResponse);
+  
+  // Download a file from the system
+  rpc DownloadFile(DownloadFileRequest) returns (DownloadFileResponse);
+  
+  // Delete a file from the system
+  rpc DeleteFile(DeleteFileRequest) returns (DeleteFileResponse);
+  
+  // List files in a directory
+  rpc ListFiles(ListFilesRequest) returns (ListFilesResponse);
+  
+  // Get file metadata
+  rpc GetFileMetadata(GetFileMetadataRequest) returns (GetFileMetadataResponse);
+  
+  // Watch for file changes
+  rpc WatchFiles(WatchFilesRequest) returns (stream FileChangeEvent);
+  
+  // Sync a directory
+  rpc SyncDirectory(SyncDirectoryRequest) returns (stream SyncProgress);
+}
+
+// MetadataService handles metadata operations and consistency
+service MetadataService {
+  // Create or update file metadata
+  rpc UpdateMetadata(UpdateMetadataRequest) returns (UpdateMetadataResponse);
+  
+  // Get metadata for a file
+  rpc GetMetadata(GetMetadataRequest) returns (GetMetadataResponse);
+  
+  // Delete metadata for a file
+  rpc DeleteMetadata(DeleteMetadataRequest) returns (DeleteMetadataResponse);
+  
+  // List all metadata
+  rpc ListMetadata(ListMetadataRequest) returns (ListMetadataResponse);
+  
+  // Get cluster status
+  rpc GetClusterStatus(GetClusterStatusRequest) returns (GetClusterStatusResponse);
+}
+
+// StorageService handles file storage operations
+service StorageService {
+  // Store a file chunk
+  rpc StoreChunk(StoreChunkRequest) returns (StoreChunkResponse);
+  
+  // Retrieve a file chunk
+  rpc RetrieveChunk(RetrieveChunkRequest) returns (RetrieveChunkResponse);
+  
+  // Delete a file chunk
+  rpc DeleteChunk(DeleteChunkRequest) returns (DeleteChunkResponse);
+  
+  // Get storage node status
+  rpc GetStorageStatus(GetStorageStatusRequest) returns (GetStorageStatusResponse);
+}
+
+// UploadFileRequest represents a file upload request
+message UploadFileRequest {
+  string file_path = 1;
+  bytes file_data = 2;
+  FileMetadata metadata = 3;
+  bool overwrite = 4;
+}
+
+// UploadFileResponse represents a file upload response
+message UploadFileResponse {
+  string file_id = 1;
+  string status = 2;
+  string message = 3;
+  repeated string storage_nodes = 4;
+}
+
+// DownloadFileRequest represents a file download request
+message DownloadFileRequest {
+  string file_path = 1;
+  string file_id = 2;
+}
+
+// DownloadFileResponse represents a file download response
+message DownloadFileResponse {
+  bytes file_data = 1;
+  FileMetadata metadata = 2;
+  string status = 3;
+  string message = 4;
+}
+
+// DeleteFileRequest represents a file deletion request
+message DeleteFileRequest {
+  string file_path = 1;
+  string file_id = 2;
+}
+
+// DeleteFileResponse represents a file deletion response
+message DeleteFileResponse {
+  string status = 1;
+  string message = 2;
+}
+
+// ListFilesRequest represents a file listing request
+message ListFilesRequest {
+  string directory_path = 1;
+  bool recursive = 2;
+  int32 limit = 3;
+  int32 offset = 4;
+}
+
+// ListFilesResponse represents a file listing response
+message ListFilesResponse {
+  repeated FileInfo files = 1;
+  string status = 2;
+  string message = 3;
+  int32 total_count = 4;
+}
+
+// GetFileMetadataRequest represents a metadata retrieval request
+message GetFileMetadataRequest {
+  string file_path = 1;
+  string file_id = 2;
+}
+
+// GetFileMetadataResponse represents a metadata retrieval response
+message GetFileMetadataResponse {
+  FileMetadata metadata = 1;
+  string status = 2;
+  string message = 3;
+}
+
+// WatchFilesRequest represents a file watching request
+message WatchFilesRequest {
+  repeated string file_paths = 1;
+  repeated string directories = 2;
+  bool recursive = 3;
+}
+
+// FileChangeEvent represents a file change event
+message FileChangeEvent {
+  string file_path = 1;
+  FileChangeType change_type = 2;
+  FileMetadata metadata = 3;
+  google.protobuf.Timestamp timestamp = 4;
+}
+
+// SyncDirectoryRequest represents a directory sync request
+message SyncDirectoryRequest {
+  string local_path = 1;
+  string remote_path = 2;
+  bool bidirectional = 3;
+  bool delete_remote = 4;
+}
+
+// SyncProgress represents sync operation progress
+message SyncProgress {
+  string file_path = 1;
+  SyncStatus status = 2;
+  int32 progress_percent = 3;
+  string message = 4;
+  google.protobuf.Timestamp timestamp = 5;
+}
+
+// UpdateMetadataRequest represents a metadata update request
+message UpdateMetadataRequest {
+  FileMetadata metadata = 1;
+  bool create_if_not_exists = 2;
+}
+
+// UpdateMetadataResponse represents a metadata update response
+message UpdateMetadataResponse {
+  string status = 1;
+  string message = 2;
+  string file_id = 3;
+}
+
+// GetMetadataRequest represents a metadata retrieval request
+message GetMetadataRequest {
+  string file_path = 1;
+  string file_id = 2;
+}
+
+// GetMetadataResponse represents a metadata retrieval response
+message GetMetadataResponse {
+  FileMetadata metadata = 1;
+  string status = 2;
+  string message = 3;
+}
+
+// DeleteMetadataRequest represents a metadata deletion request
+message DeleteMetadataRequest {
+  string file_path = 1;
+  string file_id = 2;
+}
+
+// DeleteMetadataResponse represents a metadata deletion response
+message DeleteMetadataResponse {
+  string status = 1;
+  string message = 2;
+}
+
+// ListMetadataRequest represents a metadata listing request
+message ListMetadataRequest {
+  string prefix = 1;
+  int32 limit = 2;
+  int32 offset = 3;
+}
+
+// ListMetadataResponse represents a metadata listing response
+message ListMetadataResponse {
+  repeated FileMetadata metadata_list = 1;
+  string status = 2;
+  string message = 3;
+  int32 total_count = 4;
+}
+
+// GetClusterStatusRequest represents a cluster status request
+message GetClusterStatusRequest {}
+
+// GetClusterStatusResponse represents a cluster status response
+message GetClusterStatusResponse {
+  ClusterStatus status = 1;
+  repeated NodeInfo nodes = 2;
+  string leader_id = 3;
+  int32 term = 4;
+}
+
+// StoreChunkRequest represents a chunk storage request
+message StoreChunkRequest {
+  string chunk_id = 1;
+  bytes chunk_data = 2;
+  string file_id = 3;
+  int32 chunk_index = 4;
+  int32 total_chunks = 5;
+}
+
+// StoreChunkResponse represents a chunk storage response
+message StoreChunkResponse {
+  string status = 1;
+  string message = 2;
+  string chunk_id = 3;
+}
+
+// RetrieveChunkRequest represents a chunk retrieval request
+message RetrieveChunkRequest {
+  string chunk_id = 1;
+  string file_id = 2;
+  int32 chunk_index = 3;
+}
+
+// RetrieveChunkResponse represents a chunk retrieval response
+message RetrieveChunkResponse {
+  bytes chunk_data = 1;
+  string status = 2;
+  string message = 3;
+  int32 chunk_index = 4;
+  int32 total_chunks = 5;
+}
+
+// DeleteChunkRequest represents a chunk deletion request
+message DeleteChunkRequest {
+  string chunk_id = 1;
+  string file_id = 2;
+}
+
+// DeleteChunkResponse represents a chunk deletion response
+message DeleteChunkResponse {
+  string status = 1;
+  string message = 2;
+}
+
+// GetStorageStatusRequest represents a storage status request
+message GetStorageStatusRequest {}
+
+// GetStorageStatusResponse represents a storage status response
+message GetStorageStatusResponse {
+  StorageStatus status = 1;
+  int64 available_space = 2;
+  int64 used_space = 3;
+  repeated string stored_chunks = 4;
+}
+
+// FileMetadata represents file metadata
+message FileMetadata {
+  string file_id = 1;
+  string file_path = 2;
+  string file_name = 3;
+  int64 file_size = 4;
+  string content_hash = 5;
+  string content_type = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp modified_at = 8;
+  google.protobuf.Timestamp accessed_at = 9;
+  repeated string storage_nodes = 10;
+  int32 replication_factor = 11;
+  repeated string tags = 12;
+  map<string, string> attributes = 13;
+  FileVersion version = 14;
+}
+
+// FileInfo represents basic file information
+message FileInfo {
+  string file_id = 1;
+  string file_path = 2;
+  string file_name = 3;
+  int64 file_size = 4;
+  bool is_directory = 5;
+  google.protobuf.Timestamp modified_at = 6;
+  string content_hash = 7;
+}
+
+// FileVersion represents file version information
+message FileVersion {
+  int32 major = 1;
+  int32 minor = 2;
+  int32 patch = 3;
+  string commit_hash = 4;
+  google.protobuf.Timestamp created_at = 5;
+}
+
+// ClusterStatus represents cluster status
+message ClusterStatus {
+  string status = 1;
+  int32 total_nodes = 2;
+  int32 healthy_nodes = 3;
+  int32 unhealthy_nodes = 4;
+  google.protobuf.Timestamp last_updated = 5;
+}
+
+// NodeInfo represents node information
+message NodeInfo {
+  string node_id = 1;
+  string address = 2;
+  string role = 3;
+  string status = 4;
+  google.protobuf.Timestamp last_heartbeat = 5;
+  map<string, string> metadata = 6;
+}
+
+// StorageStatus represents storage node status
+message StorageStatus {
+  string status = 1;
+  int64 total_space = 2;
+  int64 available_space = 3;
+  int64 used_space = 4;
+  int32 chunk_count = 5;
+  google.protobuf.Timestamp last_updated = 6;
+}
+
+// FileChangeType represents the type of file change
+enum FileChangeType {
+  FILE_CHANGE_TYPE_UNSPECIFIED = 0;
+  FILE_CHANGE_TYPE_CREATED = 1;
+  FILE_CHANGE_TYPE_MODIFIED = 2;
+  FILE_CHANGE_TYPE_DELETED = 3;
+  FILE_CHANGE_TYPE_RENAMED = 4;
+}
+
+// SyncStatus represents sync operation status
+enum SyncStatus {
+  SYNC_STATUS_UNSPECIFIED = 0;
+  SYNC_STATUS_PENDING = 1;
+  SYNC_STATUS_IN_PROGRESS = 2;
+  SYNC_STATUS_COMPLETED = 3;
+  SYNC_STATUS_FAILED = 4;
+  SYNC_STATUS_CANCELLED = 5;
+} 

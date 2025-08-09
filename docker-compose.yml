@@ -1,0 +1,218 @@
+version: '3.8'
+
+services:
+  # Metadata nodes (Raft cluster)
+  metadata-node-1:
+    build:
+      context: .
+      dockerfile: docker/metadata-node.Dockerfile
+    container_name: filesync-metadata-1
+    ports:
+      - "50051:50051"
+      - "50052:50052"
+    volumes:
+      - metadata-data-1:/app/data
+    environment:
+      - NODE_ID=metadata-1
+      - PORT=50051
+      - RAFT_PORT=50052
+      - DATA_DIR=/app/data
+      - PEERS=metadata-node-2:50054,metadata-node-3:50056
+      - LOG_LEVEL=info
+    networks:
+      - filesync-network
+    restart: unless-stopped
+
+  metadata-node-2:
+    build:
+      context: .
+      dockerfile: docker/metadata-node.Dockerfile
+    container_name: filesync-metadata-2
+    ports:
+      - "50053:50053"
+      - "50054:50054"
+    volumes:
+      - metadata-data-2:/app/data
+    environment:
+      - NODE_ID=metadata-2
+      - PORT=50053
+      - RAFT_PORT=50054
+      - DATA_DIR=/app/data
+      - PEERS=metadata-node-1:50052,metadata-node-3:50056
+      - LOG_LEVEL=info
+    networks:
+      - filesync-network
+    restart: unless-stopped
+
+  metadata-node-3:
+    build:
+      context: .
+      dockerfile: docker/metadata-node.Dockerfile
+    container_name: filesync-metadata-3
+    ports:
+      - "50055:50055"
+      - "50056:50056"
+    volumes:
+      - metadata-data-3:/app/data
+    environment:
+      - NODE_ID=metadata-3
+      - PORT=50055
+      - RAFT_PORT=50056
+      - DATA_DIR=/app/data
+      - PEERS=metadata-node-1:50052,metadata-node-2:50054
+      - LOG_LEVEL=info
+    networks:
+      - filesync-network
+    restart: unless-stopped
+
+  # Storage nodes
+  storage-node-1:
+    build:
+      context: .
+      dockerfile: docker/storage-node.Dockerfile
+    container_name: filesync-storage-1
+    ports:
+      - "60051:60051"
+    volumes:
+      - storage-data-1:/app/storage
+    environment:
+      - NODE_ID=storage-1
+      - PORT=60051
+      - DATA_DIR=/app/storage
+      - LOG_LEVEL=info
+    networks:
+      - filesync-network
+    restart: unless-stopped
+
+  storage-node-2:
+    build:
+      context: .
+      dockerfile: docker/storage-node.Dockerfile
+    container_name: filesync-storage-2
+    ports:
+      - "60052:60052"
+    volumes:
+      - storage-data-2:/app/storage
+    environment:
+      - NODE_ID=storage-2
+      - PORT=60052
+      - DATA_DIR=/app/storage
+      - LOG_LEVEL=info
+    networks:
+      - filesync-network
+    restart: unless-stopped
+
+  storage-node-3:
+    build:
+      context: .
+      dockerfile: docker/storage-node.Dockerfile
+    container_name: filesync-storage-3
+    ports:
+      - "60053:60053"
+    volumes:
+      - storage-data-3:/app/storage
+    environment:
+      - NODE_ID=storage-3
+      - PORT=60053
+      - DATA_DIR=/app/storage
+      - LOG_LEVEL=info
+    networks:
+      - filesync-network
+    restart: unless-stopped
+
+  # Load balancer
+  load-balancer:
+    build:
+      context: .
+      dockerfile: docker/load-balancer.Dockerfile
+    container_name: filesync-load-balancer
+    ports:
+      - "8080:8080"
+      - "9080:9080"
+    environment:
+      - PORT=8080
+      - METADATA_NODES=metadata-node-1:50051,metadata-node-2:50053,metadata-node-3:50055
+      - STORAGE_NODES=storage-node-1:60051,storage-node-2:60052,storage-node-3:60053
+      - REPLICATION_FACTOR=3
+      - CHUNK_SIZE=1048576
+      - LOG_LEVEL=info
+    depends_on:
+      - metadata-node-1
+      - metadata-node-2
+      - metadata-node-3
+      - storage-node-1
+      - storage-node-2
+      - storage-node-3
+    networks:
+      - filesync-network
+    restart: unless-stopped
+
+  # Client (optional, for testing)
+  client:
+    build:
+      context: .
+      dockerfile: docker/client.Dockerfile
+    container_name: filesync-client
+    volumes:
+      - ./sync:/app/sync
+    environment:
+      - SERVER_ADDR=load-balancer:8080
+      - WATCH_DIR=/app/sync
+      - LOG_LEVEL=info
+    depends_on:
+      - load-balancer
+    networks:
+      - filesync-network
+    profiles:
+      - client
+
+  # Monitoring (optional)
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: filesync-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./configs/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+      - '--storage.tsdb.retention.time=200h'
+      - '--web.enable-lifecycle'
+    networks:
+      - filesync-network
+    profiles:
+      - monitoring
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: filesync-grafana
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./configs/grafana/dashboards:/etc/grafana/provisioning/dashboards
+      - ./configs/grafana/datasources:/etc/grafana/provisioning/datasources
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    networks:
+      - filesync-network
+    profiles:
+      - monitoring
+
+volumes:
+  metadata-data-1:
+  metadata-data-2:
+  metadata-data-3:
+  storage-data-1:
+  storage-data-2:
+  storage-data-3:
+  prometheus-data:
+  grafana-data:
+
+networks:
+  filesync-network:
+    driver: bridge 
